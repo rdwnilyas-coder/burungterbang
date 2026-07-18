@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sayap Angkasa — Burung Penjelajah</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b1c2c; font-family:'Segoe UI',system-ui,sans-serif; }
+  #game-canvas { position:absolute; inset:0; }
+
+  /* ---------- Start overlay ---------- */
+  #overlay {
+    position:absolute; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(160deg,#0e2a44 0%,#1b4e6b 55%,#2d7d8a 100%);
+  }
+  .panel {
+    max-width:620px; width:92%; background:rgba(8,24,38,.82); border:1px solid rgba(120,220,255,.25);
+    border-radius:18px; padding:34px 38px; color:#eaf6ff; box-shadow:0 20px 60px rgba(0,0,0,.5);
+    backdrop-filter: blur(6px); max-height:92vh; overflow:auto;
+  }
+  .panel h1 { font-size:30px; letter-spacing:.5px; margin-bottom:4px; color:#ffd97a; }
+  .panel h2 { font-size:15px; font-weight:400; color:#9fd8ef; margin-bottom:18px; }
+  .howto { background:rgba(255,255,255,.05); border-radius:12px; padding:14px 18px; margin-bottom:16px; font-size:14px; line-height:1.55; }
+  .howto b { color:#ffd97a; }
+  .howto .row { display:flex; gap:10px; margin:7px 0; align-items:flex-start; }
+  .howto .ico { width:30px; flex:none; text-align:center; font-size:19px; }
+  .btns { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+  button.big {
+    flex:1; min-width:200px; padding:14px 18px; font-size:16px; font-weight:600; cursor:pointer;
+    border:none; border-radius:12px; transition:transform .12s, box-shadow .12s;
+  }
+  button.big:hover { transform:translateY(-2px); }
+  #btn-bird { background:linear-gradient(135deg,#4fc463,#2f9e42); color:#04240b; box-shadow:0 6px 18px rgba(70,190,90,.35); }
+  #btn-dragon { background:linear-gradient(135deg,#4a4a52,#232328); color:#ffd0c4; border:1px solid rgba(255,120,90,.35); box-shadow:0 6px 18px rgba(0,0,0,.45); }
+  button.big.select { font-size:24px; padding:26px 18px; line-height:1.35; border-radius:16px; }
+  .howto.compact { font-size:13.5px; line-height:2; text-align:center; color:#cfeaf6; margin-top:16px; margin-bottom:0; }
+  .howto.compact .kbd { font-size:12px; color:#7fb6cf; }
+  #load-status { margin-top:14px; font-size:13px; color:#8fd0ea; min-height:18px; }
+  .note { font-size:12px; color:#7fb6cf; margin-top:10px; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; z-index:20; pointer-events:none; display:none; }
+  #mission-box {
+    position:absolute; top:14px; left:14px; background:rgba(8,24,38,.72); border:1px solid rgba(120,220,255,.25);
+    border-radius:12px; padding:10px 16px; color:#eaf6ff; min-width:230px;
+  }
+  #mission-title { font-size:15px; font-weight:700; color:#ffd97a; }
+  #mission-progress { font-size:13px; color:#bfe9ff; margin-top:2px; }
+  #mission-hint { font-size:12px; color:#8fd0ea; margin-top:4px; }
+  #stats {
+    position:absolute; top:14px; right:14px; background:rgba(8,24,38,.72); border:1px solid rgba(120,220,255,.25);
+    border-radius:12px; padding:8px 14px; color:#bfe9ff; font-size:13px; text-align:right;
+  }
+  #compass {
+    position:absolute; top:100px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:2px;
+  }
+  #compass-arrow { font-size:34px; color:#ffd97a; text-shadow:0 2px 8px rgba(0,0,0,.6); transition:transform .1s linear; }
+  #compass-dist { font-size:13px; color:#fff; background:rgba(8,24,38,.6); padding:2px 10px; border-radius:10px; }
+  #pose-status {
+    position:absolute; bottom:12px; left:274px; color:#bfe9ff; font-size:12px;
+    background:rgba(8,24,38,.6); padding:4px 10px; border-radius:10px;
+  }
+  #video-wrap {
+    position:absolute; bottom:12px; left:12px; width:246px; height:186px; border-radius:12px; overflow:hidden;
+    border:2px solid rgba(120,220,255,.4); background:#000; display:none;
+  }
+  #pose-canvas { width:100%; height:100%; transform:scaleX(-1); }
+  #banner {
+    position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); text-align:center; color:#fff;
+    font-size:30px; font-weight:800; text-shadow:0 3px 14px rgba(0,0,0,.7); opacity:0; transition:opacity .4s;
+    background:rgba(8,24,38,.55); padding:18px 34px; border-radius:16px; pointer-events:none;
+  }
+  #banner small { display:block; font-size:15px; font-weight:400; color:#bfe9ff; margin-top:6px; }
+  #perch-hint {
+    position:absolute; bottom:70px; left:50%; transform:translateX(-50%); color:#fff; font-size:16px;
+    background:rgba(20,90,50,.75); padding:8px 20px; border-radius:12px; display:none;
+  }
+  #music-btn {
+    position:absolute; top:106px; right:14px; pointer-events:auto; cursor:pointer;
+    background:rgba(8,24,38,.72); border:1px solid rgba(120,220,255,.35); color:#bfe9ff;
+    font-size:13px; padding:7px 14px; border-radius:10px;
+  }
+  #music-btn:hover { background:rgba(20,50,75,.85); }
+  #gameover {
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(4,16,30,.72); pointer-events:auto; z-index:60;
+  }
+  .go-panel {
+    text-align:center; color:#eaf6ff; background:rgba(8,24,38,.92); border:1px solid rgba(120,220,255,.35);
+    border-radius:18px; padding:34px 52px; box-shadow:0 20px 60px rgba(0,0,0,.6);
+  }
+  .go-panel h2 { font-size:34px; color:#ff6b5e; letter-spacing:2px; margin:6px 0 10px; }
+  .go-panel p { font-size:15px; color:#bfe9ff; line-height:1.5; margin-bottom:20px; }
+  #btn-restart {
+    font-size:17px; font-weight:700; padding:13px 30px; border:none; border-radius:12px; cursor:pointer;
+    background:linear-gradient(135deg,#ffb347,#ff8c42); color:#3a1c00; box-shadow:0 6px 18px rgba(255,150,60,.35);
+  }
+  #btn-restart:hover { transform:translateY(-2px); }
+  #ctrl-debug {
+    position:absolute; bottom:12px; right:12px; color:#7fb6cf; font-size:11px; background:rgba(8,24,38,.5);
+    padding:4px 10px; border-radius:8px;
+  }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div id="hud">
+  <div id="mission-box">
+    <div id="mission-title">Misi 1</div>
+    <div id="mission-progress"></div>
+    <div id="mission-hint"></div>
+  </div>
+  <div id="stats"></div>
+  <button id="music-btn">🎵 Musik: ON</button>
+  <div id="compass"><div id="compass-arrow">⬆</div><div id="compass-dist"></div></div>
+  <div id="video-wrap"><canvas id="pose-canvas" width="246" height="186"></canvas></div>
+  <div id="pose-status"></div>
+  <div id="banner"></div>
+  <div id="gameover">
+    <div class="go-panel">
+      <div style="font-size:52px">💦</div>
+      <h2>GAME OVER</h2>
+      <p id="go-text">Karaktermu tercebur ke air!<br>Jangan mendarat di danau atau sungai, ya.</p>
+      <button id="btn-restart">🔄 Main Ulang</button>
+    </div>
+  </div>
+  <div id="perch-hint">🌳 Kamu hinggap di pohon! Kepakkan tangan (atau tekan SPASI) untuk terbang lagi.</div>
+  <div id="ctrl-debug"></div>
+</div>
+
+<div id="overlay">
+  <div class="panel">
+    <h1>🕊️ Sayap Angkasa</h1>
+    <h2>Terbang dengan gerakan tubuhmu — pilih karaktermu:</h2>
+    <div class="btns">
+      <button class="big select" id="btn-bird">🕊️<br>BURUNG</button>
+      <button class="big select" id="btn-dragon">🐉<br>NAGA</button>
+    </div>
+    <div id="load-status"></div>
+    <div class="howto compact">
+      🙌 Kepak tangan = <b>naik</b> · 🙅 Lipat lengan = <b>turun</b> · ↔️ Miringkan badan = <b>belok</b><br>
+      🌳 Turun di pohon = <b>hinggap</b> · ⭐ Tembus laser item = <b>poin</b> · ⚠️ Mendarat di air = <b>game over</b><br>
+      <span class="kbd">Kamera menyala otomatis (izinkan webcam) · ⌨️ SPASI naik · S turun · A/D belok · M musik</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// Peringatan bila dibuka langsung (file://) — modul & model butuh server lokal
+if (location.protocol === 'file:') {
+  addEventListener('DOMContentLoaded', () => {
+    const s = document.getElementById('load-status');
+    if (s) s.innerHTML = '⚠️ <b>Jangan buka file ini langsung.</b> Jalankan dulu <b>jalankan-game.command</b> (klik dua kali) lalu game terbuka otomatis di browser. Lihat README.md.';
+  });
+}
+</script>
+<script type="importmap">
+{ "imports": { "three": "./libs/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================
+   DUNIA & TERRAIN
+===================================================== */
+const WORLD = 640;                 // ukuran map
+const HILLS = [                    // bukit-bukit besar (gaussian)
+  { x:  95, z: -70, h: 26, r: 55, name:'Bukit Emas' },
+  { x:-110, z:  85, h: 22, r: 50, name:'Bukit Hijau' },
+  { x: 140, z: 130, h: 18, r: 45, name:'Bukit Kecil' },
+  { x: -45, z:-150, h: 34, r: 42, name:'Tebing Air Terjun' },
+  { x: -190, z: -40, h: 15, r: 40, name:'Bukit Barat' },
+];
+function terrainHeight(x, z) {
+  let y = 0;
+  y += 5.5 * Math.sin(x * 0.020) * Math.cos(z * 0.020);
+  y += 3.0 * Math.sin(x * 0.048 + 1.3) * Math.sin(z * 0.043 + 0.7);
+  y += 1.1 * Math.sin(x * 0.110 + 2.1) * Math.cos(z * 0.130 + 1.1);
+  for (const hl of HILLS) {
+    const dx = x - hl.x, dz = z - hl.z;
+    y += hl.h * Math.exp(-(dx*dx + dz*dz) / (hl.r * hl.r));
+  }
+  return y;
+}
+const WATER_Y = -1.4;
+
+/* =====================================================
+   SCENE DASAR
+===================================================== */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ecdf0);
+scene.fog = new THREE.Fog(0x9fd4ef, 90, 420);
+const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 900);
+
+scene.add(new THREE.HemisphereLight(0xcfeaff, 0x3d6b3a, 0.95));
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.15);
+sun.position.set(120, 200, 80);
+scene.add(sun);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- Terrain mesh dengan warna per-vertex ---------- */
+{
+  const seg = 160;
+  const geo = new THREE.PlaneGeometry(WORLD, WORLD, seg, seg);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cLow = new THREE.Color(0x7a6a45), cGrass = new THREE.Color(0x4f8f3d),
+        cGrass2 = new THREE.Color(0x63a84a), cRock = new THREE.Color(0x8b8577),
+        cSnow = new THREE.Color(0xe8e4da), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const y = terrainHeight(x, z);
+    pos.setY(i, y);
+    const jitter = (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+    if (y < WATER_Y + 0.8)      tmp.copy(cLow);
+    else if (y < 12)            tmp.lerpColors(cGrass, cGrass2, Math.abs(jitter));
+    else if (y < 22)            tmp.lerpColors(cGrass2, cRock, (y - 12) / 10);
+    else                        tmp.lerpColors(cRock, cSnow, Math.min(1, (y - 22) / 9));
+    colors[i*3] = tmp.r; colors[i*3+1] = tmp.g; colors[i*3+2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  scene.add(new THREE.Mesh(geo, mat));
+}
+
+/* ---------- Air (danau di lembah) ---------- */
+const waterMat = new THREE.MeshPhongMaterial({ color: 0x2f7fbf, transparent: true, opacity: 0.75, shininess: 120 });
+{
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), waterMat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = WATER_Y;
+  scene.add(water);
+}
+
+/* ---------- Pohon ---------- */
+const trees = [];
+{
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4a2b });
+  const leafMats = [0x2f7a33, 0x3c8f3f, 0x2a6e46, 0x4a9a3a].map(c => new THREE.MeshLambertMaterial({ color: c }));
+  let placed = 0, tries = 0;
+  while (placed < 90 && tries < 900) {
+    tries++;
+    const x = (Math.random() - 0.5) * (WORLD - 80);
+    const z = (Math.random() - 0.5) * (WORLD - 80);
+    const y = terrainHeight(x, z);
+    if (y < WATER_Y + 1 || y > 20) continue;
+    const trunkH = 6 + Math.random() * 7;
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, trunkH, 6), trunkMat);
+    trunk.position.y = trunkH / 2;
+    g.add(trunk);
+    const leafMat = leafMats[placed % leafMats.length];
+    const r1 = 2.4 + Math.random() * 1.6;
+    const s1 = new THREE.Mesh(new THREE.SphereGeometry(r1, 8, 6), leafMat);
+    s1.position.y = trunkH + r1 * 0.5;
+    s1.scale.y = 0.8;
+    g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.SphereGeometry(r1 * 0.65, 8, 6), leafMat);
+    s2.position.set(r1 * 0.5, trunkH + r1 * 0.2, r1 * 0.3);
+    g.add(s2);
+    g.position.set(x, y, z);
+    scene.add(g);
+    // topY = puncak daun sebenarnya (pusat daun + jari-jari × skala-y) agar
+    // karakter mendarat DI ATAS daun, bukan tenggelam ke dalamnya
+    trees.push({ x, z, topY: y + trunkH + r1 * 0.5 + r1 * 0.8, r: r1 + 1.2, group: g });
+    placed++;
+  }
+  // POHON HINGGAP RAKSASA: kanopi lebar & datar, mudah untuk mendarat
+  const bigLeaf = new THREE.MeshLambertMaterial({ color: 0x2f8a3c });
+  const bigTrunk = new THREE.MeshLambertMaterial({ color: 0x5d3f24 });
+  for (const [bx, bz] of [[38, -42], [-70, -20], [60, 85], [-30, 130], [150, -90], [-160, 40]]) {
+    const y = terrainHeight(bx, bz);
+    if (y < WATER_Y + 1) continue;
+    const trunkH = 15;
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, trunkH, 8), bigTrunk);
+    trunk.position.y = trunkH / 2;
+    g.add(trunk);
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(4.2, 12, 8), bigLeaf);
+    canopy.position.y = trunkH + 1.4;
+    canopy.scale.y = 0.45;
+    g.add(canopy);
+    const canopy2 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 7), bigLeaf);
+    canopy2.position.set(2.2, trunkH + 0.6, 1.5);
+    canopy2.scale.y = 0.5;
+    g.add(canopy2);
+    g.position.set(bx, y, bz);
+    scene.add(g);
+    trees.push({ x: bx, z: bz, topY: y + trunkH + 1.4 + 4.2 * 0.45, r: 4.6, group: g });
+  }
+}
+
+/* ---------- Air terjun ---------- */
+const WF = { x: -45, topZ: -138, botZ: -108 };
+let wfTexture;
+{
+  const yTop = terrainHeight(WF.x, WF.topZ) - 0.5;
+  const yBot = Math.max(terrainHeight(WF.x, WF.botZ), WATER_Y) + 0.2;
+  // tekstur garis-garis air
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(120,190,235,0.55)'; ctx.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.5})`;
+    const w = 2 + Math.random() * 5;
+    ctx.fillRect(Math.random() * 64, Math.random() * 256, w, 24 + Math.random() * 60);
+  }
+  wfTexture = new THREE.CanvasTexture(c);
+  wfTexture.wrapS = wfTexture.wrapT = THREE.RepeatWrapping;
+  const len = Math.hypot(WF.botZ - WF.topZ, yTop - yBot);
+  const geo = new THREE.PlaneGeometry(14, len, 1, 1);
+  const mat = new THREE.MeshBasicMaterial({ map: wfTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat);
+  const midZ = (WF.topZ + WF.botZ) / 2, midY = (yTop + yBot) / 2;
+  mesh.position.set(WF.x, midY, midZ);
+  mesh.rotation.x = -Math.atan2(WF.botZ - WF.topZ, yTop - yBot);
+  scene.add(mesh);
+  // kolam di bawah air terjun
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(13, 24),
+    new THREE.MeshPhongMaterial({ color: 0x59b8e8, transparent: true, opacity: 0.8, shininess: 140 }));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(WF.x, yBot + 0.25, WF.botZ + 8);
+  scene.add(pool);
+  // percikan
+  const sprayGeo = new THREE.BufferGeometry();
+  const N = 90, arr = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    arr[i*3]   = WF.x + (Math.random() - 0.5) * 10;
+    arr[i*3+1] = yBot + Math.random() * 3;
+    arr[i*3+2] = WF.botZ + 4 + (Math.random() - 0.5) * 6;
+  }
+  sprayGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial({ color: 0xeaf8ff, size: 0.5, transparent: true, opacity: 0.8 }));
+  scene.add(spray);
+}
+
+/* ---------- Awan ---------- */
+{
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 14; i++) {
+    const g = new THREE.Group();
+    for (let j = 0; j < 4; j++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(4 + Math.random() * 5, 7, 5), cloudMat);
+      s.position.set(j * 5 - 8 + Math.random() * 3, Math.random() * 2, Math.random() * 4);
+      s.scale.y = 0.55;
+      g.add(s);
+    }
+    g.position.set((Math.random() - 0.5) * WORLD, 55 + Math.random() * 35, (Math.random() - 0.5) * WORLD);
+    scene.add(g);
+  }
+}
+
+/* ---------- "Hollywood Sign" @rdwnilyas di lereng bukit ---------- */
+{
+  const TEXT = '@rdwnilyas';
+  const hill = HILLS[1];                                   // Bukit Hijau
+  const dirYaw = Math.atan2(-hill.x, -hill.z);             // menghadap tengah map
+  const f = { x: Math.sin(dirYaw), z: Math.cos(dirYaw) };  // arah hadap
+  const r = { x: f.z, z: -f.x };                           // arah baris huruf
+  const baseX = hill.x + f.x * hill.r * 0.62;
+  const baseZ = hill.z + f.z * hill.r * 0.62;
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
+  const chars = TEXT.split('');
+  // hitung dulu semua posisi agar SEMUA HURUF SEJAJAR pada satu garis ketinggian
+  const spots = chars.map((ch, i) => {
+    const off = (i - (chars.length - 1) / 2) * 4.3;
+    const x = baseX + r.x * off, z = baseZ + r.z * off;
+    return { ch, x, z, gy: terrainHeight(x, z) };
+  });
+  const rowY = Math.max(...spots.map(s => s.gy)) + 5.9;   // garis huruf seragam
+  for (const s of spots) {
+    // huruf putih dari tekstur canvas
+    const c = document.createElement('canvas'); c.width = 160; c.height = 200;
+    const ctx = c.getContext('2d');
+    ctx.font = '900 150px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 18; ctx.strokeStyle = '#5a5a5a';
+    ctx.strokeText(s.ch, 80, 106);            // kontur abu agar terbaca dari jauh
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(s.ch, 80, 106);
+    const tex = new THREE.CanvasTexture(c);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 6.8),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide }));
+    plane.position.set(s.x, rowY, s.z);
+    plane.rotation.y = dirYaw;
+    scene.add(plane);
+    // tiang penyangga DI BELAKANG huruf, puncaknya tepat di dasar huruf (tidak menutupi tulisan)
+    const bx = s.x - f.x * 0.5, bz = s.z - f.z * 0.5;
+    const bottomY = rowY - 3.4;               // dasar huruf
+    const pgy = terrainHeight(bx, bz);
+    const ph = Math.max(0.6, bottomY - pgy);
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.24, ph, 0.24), poleMat);
+    pole.position.set(bx, pgy + ph / 2, bz);
+    scene.add(pole);
+  }
+}
+
+/* =====================================================
+   BURUNG
+===================================================== */
+/* =====================================================
+   KARAKTER: Burung Nuri & Naga — dipilih di layar awal.
+   Keduanya punya rig sama: wing (bahu) → elbow (siku),
+   sehingga animasi kepak & lipat sayap berlaku untuk keduanya.
+===================================================== */
+let bird, wingL, wingR, elbowL, elbowR, tail;   // karakter aktif
+let foldAmt = 0;                                 // 0 = terbentang, 1 = terlipat
+let CHAR_NAME = 'Burung';
+let camDist = 9, charGround = 1.3, charPerch = 0.8;   // parameter per karakter
+
+/* ---------- BURUNG NURI: hijau, aksen hitam & merah, bulu beruas banyak ---------- */
+function buildBird() {
+  const g = new THREE.Group();
+  const M = c => new THREE.MeshLambertMaterial({ color: c });
+  const green = M(0x2fae3f), greenD = M(0x1f8330), green2 = M(0x5ecf57),
+        red = M(0xd93025), red2 = M(0xff6a3d), black = M(0x191919),
+        white = M(0xf4f4f4), orange = M(0xff9d2e);
+
+  // badan: punggung hijau tua, perut hijau muda, dada merah
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.8, 20, 16), green);
+  body.scale.set(0.74, 0.7, 1.45);
+  g.add(body);
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 12), greenD);
+  back.scale.set(0.62, 0.52, 1.28);
+  back.position.set(0, 0.3, -0.1);
+  g.add(back);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12), green2);
+  belly.scale.set(0.72, 0.62, 1.15);
+  belly.position.set(0, -0.22, 0.18);
+  g.add(belly);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10), red);
+  chest.scale.set(0.95, 1.05, 0.7);
+  chest.position.set(0, 0.05, 0.98);
+  g.add(chest);
+
+  // leher + kepala + jambul
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.5, 12), green);
+  neck.rotation.x = 0.5;
+  neck.position.set(0, 0.35, 0.95);
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 14), green);
+  head.position.set(0, 0.58, 1.22);
+  g.add(head);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), red);
+  cap.position.copy(head.position);
+  g.add(cap);
+  for (let i = 0; i < 3; i++) {
+    const cr = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.34, 6), red2);
+    cr.position.set((i - 1) * 0.11, 1.05, 1.08 - Math.abs(i - 1) * 0.04);
+    cr.rotation.x = -0.5 - i * 0.05;
+    g.add(cr);
+  }
+  for (const sx of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), white);
+    cheek.scale.z = 0.7;
+    cheek.position.set(sx * 0.3, 0.6, 1.5);
+    g.add(cheek);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), black);
+    eye.position.set(sx * 0.32, 0.66, 1.56);
+    g.add(eye);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), white);
+    glint.position.set(sx * 0.33, 0.69, 1.61);
+    g.add(glint);
+  }
+  const cere = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), orange);
+  cere.scale.set(1.3, 0.7, 0.8);
+  cere.position.set(0, 0.56, 1.62);
+  g.add(cere);
+  const beakTop = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 10), black);
+  beakTop.rotation.x = Math.PI / 2 + 0.5;
+  beakTop.position.set(0, 0.47, 1.78);
+  g.add(beakTop);
+  const beakBot = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 8), black);
+  beakBot.rotation.x = Math.PI / 2 + 0.9;
+  beakBot.position.set(0, 0.34, 1.66);
+  g.add(beakBot);
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), orange);
+    leg.position.set(sx * 0.2, -0.62, 0.3);
+    g.add(leg);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.3), orange);
+    foot.position.set(sx * 0.2, -0.78, 0.38);
+    g.add(foot);
+  }
+
+  // sayap 2 ruas dengan BANYAK ruas bulu: 7 sekunder + 9 primer per sayap
+  function makeWing() {
+    const wing = new THREE.Group();                     // pivot bahu
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.09, 0.85), green);
+    inner.position.set(0.52, 0, 0.12);
+    const covert = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.3), red);
+    covert.position.set(0.5, 0.015, 0.4);
+    wing.add(inner, covert);
+    for (let i = 0; i < 7; i++) {                       // bulu SEKUNDER di tepi belakang
+      const f = new THREE.Group();
+      f.position.set(0.12 + i * 0.14, -0.008 + (i % 2) * 0.014, -0.12);
+      f.rotation.y = -0.06 + i * 0.028;
+      const qg = new THREE.BoxGeometry(0.13, 0.05, 0.74);
+      qg.translate(0, 0, -0.37);
+      f.add(new THREE.Mesh(qg, i % 2 ? green : greenD));
+      wing.add(f);
+    }
+    const elbow = new THREE.Group();                    // pivot SIKU
+    elbow.position.set(1.05, 0, 0);
+    const outer = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.68), green);
+    outer.position.set(0.36, 0, 0.08);
+    elbow.add(outer);
+    for (let i = 0; i < 9; i++) {                       // bulu PRIMER kipas
+      const f = new THREE.Group();
+      f.position.set(0.6, (i % 2) * 0.014, 0.34 - i * 0.085);
+      f.rotation.y = i * 0.085;
+      const len = 1.05 - i * 0.05;
+      const isBlack = i >= 6;                           // 3 bulu terluar hitam
+      const qg = new THREE.BoxGeometry(len, 0.05, 0.12);
+      qg.translate(len / 2, 0, 0);
+      f.add(new THREE.Mesh(qg, isBlack ? black : (i % 2 ? green : greenD)));
+      if (!isBlack) {
+        const tg = new THREE.BoxGeometry(0.26, 0.054, 0.12);
+        tg.translate(len + 0.1, 0, 0);
+        f.add(new THREE.Mesh(tg, black));
+      }
+      elbow.add(f);
+    }
+    wing.add(elbow);
+    return { wing, elbow };
+  }
+  const L = makeWing(), R = makeWing();
+  L.wing.position.set(0.3, 0.2, 0.15);
+  R.wing.scale.x = -1;
+  R.wing.position.set(-0.3, 0.2, 0.15);
+  g.add(L.wing, R.wing);
+
+  // ekor kipas: 6 bulu merah berujung hitam
+  const tl = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const f = new THREE.Group();
+    f.rotation.y = (i - 2.5) * 0.13;
+    const qg = new THREE.BoxGeometry(0.17, 0.05, 1.1);
+    qg.translate(0, (i % 2) * 0.012, -0.55);
+    f.add(new THREE.Mesh(qg, i % 2 ? red2 : red));
+    const tg = new THREE.BoxGeometry(0.17, 0.052, 0.3);
+    tg.translate(0, (i % 2) * 0.012, -1.2);
+    f.add(new THREE.Mesh(tg, black));
+    tl.add(f);
+  }
+  tl.position.set(0, 0.08, -1.0);
+  g.add(tl);
+  return { group: g, wingL: L.wing, wingR: R.wing, elbowL: L.elbow, elbowR: R.elbow, tail: tl };
+}
+
+/* ---------- NAGA: abu-abu kehitaman BERSISIK, sayap kelelawar beruas ---------- */
+function buildDragon() {
+  const g = new THREE.Group();
+  const M = c => new THREE.MeshLambertMaterial({ color: c });
+  // tekstur SISIK prosedural (baris sisik setengah-lingkaran saling tindih)
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+  const sx2 = sc.getContext('2d');
+  sx2.fillStyle = '#35353b'; sx2.fillRect(0, 0, 128, 128);
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col <= 8; col++) {
+      const ox = col * 16 - (row % 2) * 8, oy = row * 16;
+      sx2.beginPath(); sx2.arc(ox, oy, 8.6, 0, Math.PI);
+      sx2.fillStyle = (row + col) % 2 ? '#45454d' : '#2c2c31';
+      sx2.fill();
+      sx2.strokeStyle = '#1a1a1e'; sx2.lineWidth = 1.6; sx2.stroke();
+    }
+  }
+  const mkScaled = (rx, ry) => {
+    const t = new THREE.CanvasTexture(sc);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    return new THREE.MeshLambertMaterial({ map: t });
+  };
+  const scaled = mkScaled(5, 3), scaledW = mkScaled(2, 2);
+  const dark = M(0x3a3a40), darker = M(0x232327), bellyM = M(0x56565e),
+        spikeM = M(0x18181c), hornM = M(0xcfcfc6);
+  const mem = new THREE.MeshLambertMaterial({ color: 0x2b2b31, side: THREE.DoubleSide });
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xff3924 });
+
+  // badan bersisik + perut pelat abu
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 16), scaled);
+  body.scale.set(0.75, 0.72, 1.55);
+  g.add(body);
+  const bellyP = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), bellyM);
+  bellyP.scale.set(0.66, 0.55, 1.3);
+  bellyP.position.set(0, -0.28, 0.15);
+  g.add(bellyP);
+
+  // leher RAMPING bersisik, moncong, rahang
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.27, 0.95, 10), scaledW);
+  neck.rotation.x = 0.75;
+  neck.position.set(0, 0.5, 1.05);
+  g.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), scaledW);
+  head.scale.set(0.8, 0.75, 1.1);
+  head.position.set(0, 0.78, 1.45);
+  g.add(head);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 0.6), dark);
+  snout.position.set(0, 0.72, 1.85);
+  g.add(snout);
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.5), darker);
+  jaw.position.set(0, 0.54, 1.8);
+  g.add(jaw);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), eyeM); // mata merah menyala
+    eye.position.set(s * 0.21, 0.86, 1.6);
+    g.add(eye);
+    const nos = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), spikeM);
+    nos.position.set(s * 0.1, 0.78, 2.14);
+    g.add(nos);
+    // tanduk utama melengkung ke belakang + tanduk kecil
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.72, 8), hornM);
+    horn.position.set(s * 0.2, 1.02, 1.2);
+    horn.rotation.x = -0.9; horn.rotation.z = s * 0.14;
+    g.add(horn);
+    const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.32, 6), hornM);
+    horn2.position.set(s * 0.32, 0.9, 1.38);
+    horn2.rotation.x = -0.8; horn2.rotation.z = s * 0.4;
+    g.add(horn2);
+  }
+
+  // deret DURI menyambung: dari atas KEPALA, menuruni leher, sampai punggung & pangkal ekor
+  for (let i = 0; i < 14; i++) {
+    const zz = 1.5 - i * 0.22;
+    const yy = zz > 0.7 ? 0.62 + (zz - 0.7) * 0.6    // kepala → leher (menanjak)
+                        : 0.62 - (0.7 - zz) * 0.075; // punggung (landai menurun)
+    const h = i < 3 ? 0.26 + i * 0.05 : 0.44 - (i - 3) * 0.02;
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.05 + Math.min(i, 5) * 0.012, h, 4), spikeM);
+    sp.position.set(0, yy, zz);
+    sp.rotation.x = -0.35;
+    g.add(sp);
+  }
+
+  // kaki terlipat dengan cakar
+  for (const s of [-1, 1]) for (const zz of [0.55, -0.35]) {
+    const th = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), dark);
+    th.scale.set(0.8, 0.7, 1.2);
+    th.position.set(s * 0.5, -0.42, zz);
+    g.add(th);
+    const claw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.28), darker);
+    claw.position.set(s * 0.5, -0.56, zz + 0.24);
+    g.add(claw);
+  }
+
+  // EKOR beruas-ruas mengecil + duri tiap ruas + ujung tombak
+  const tl = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const r = 0.26 - i * 0.033;
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), i % 2 ? scaledW : dark);
+    seg.scale.set(1, 0.9, 1.7);
+    seg.position.set(0, 0.02, -i * 0.42);
+    tl.add(seg);
+    const spk = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 4), spikeM);
+    spk.position.set(0, r * 0.85, -i * 0.42);
+    spk.rotation.x = -0.4;
+    tl.add(spk);
+  }
+  const spade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.6, 4), spikeM);
+  spade.rotation.x = -Math.PI / 2;
+  spade.position.set(0, 0.02, -6 * 0.42 + 0.05);
+  tl.add(spade);
+  tl.position.set(0, 0.05, -1.15);
+  g.add(tl);
+
+  // SAYAP kelelawar 2 ruas: lengan → SIKU → 5 jari tulang + selaput antar-jari
+  function makeWing() {
+    const wing = new THREE.Group();                    // pivot bahu
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.05, 8), scaledW);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(0.5, 0, 0);
+    wing.add(arm);
+    const memG = new THREE.BoxGeometry(1.0, 0.02, 0.7);
+    memG.translate(0, 0, -0.35);
+    const memIn = new THREE.Mesh(memG, mem);           // selaput ruas dalam
+    memIn.position.set(0.5, -0.02, -0.02);
+    wing.add(memIn);
+    const elbow = new THREE.Group();                   // pivot SIKU
+    elbow.position.set(1.02, 0, 0);
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 6), hornM); // cakar siku
+    claw.position.set(0.04, 0.14, 0.06);
+    claw.rotation.z = -0.35;
+    elbow.add(claw);
+    for (let i = 0; i < 5; i++) {                      // 5 JARI beruas
+      const ang = 0.1 + i * 0.17;
+      const fin = new THREE.Group();
+      fin.rotation.y = ang;
+      const len = 1.4 - i * 0.17;
+      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.028, len, 6), darker);
+      bone.rotation.z = Math.PI / 2;
+      bone.position.set(len / 2, 0, 0);
+      fin.add(bone);
+      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), dark); // sendi ruas
+      knuckle.position.set(len * 0.55, 0, 0);
+      fin.add(knuckle);
+      elbow.add(fin);
+      if (i < 4) {                                     // SELAPUT di antara jari
+        const pg = new THREE.Group();
+        pg.rotation.y = ang + 0.085;
+        const mlen = 1.32 - i * 0.17;
+        const plateG = new THREE.BoxGeometry(mlen, 0.016, 0.34);
+        plateG.translate(mlen / 2 + 0.04, -0.01, -0.17);
+        pg.add(new THREE.Mesh(plateG, mem));
+        elbow.add(pg);
+      }
+    }
+    wing.add(elbow);
+    return { wing, elbow };
+  }
+  const L = makeWing(), R = makeWing();
+  L.wing.position.set(0.32, 0.28, 0.15);
+  L.wing.scale.set(2, 2, 2);                   // SAYAP NAGA 2× LEBIH BESAR
+  R.wing.position.set(-0.32, 0.28, 0.15);
+  R.wing.scale.set(-2, 2, 2);
+  g.add(L.wing, R.wing);
+
+  // ---- detail ekstra ----
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {              // gigi taring putih di rahang atas
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.1, 4), hornM);
+      tooth.rotation.x = Math.PI;              // runcing ke bawah
+      tooth.position.set(s * (0.06 + i * 0.045), 0.585, 1.98 - i * 0.1);
+      g.add(tooth);
+    }
+    const cheekSpk = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 5), spikeM); // duri pipi
+    cheekSpk.position.set(s * 0.36, 0.72, 1.3);
+    cheekSpk.rotation.z = s * 1.35;
+    cheekSpk.rotation.x = -0.3;
+    g.add(cheekSpk);
+    const shSpk = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 5), spikeM);     // duri bahu
+    shSpk.position.set(s * 0.5, 0.35, 0.35);
+    shSpk.rotation.z = s * 0.9;
+    g.add(shSpk);
+    // baris duri punggung KEDUA (lebih kecil, di sisi)
+    for (let i = 0; i < 7; i++) {
+      const sp2 = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 4), spikeM);
+      sp2.position.set(s * 0.16, 0.52 - i * 0.02, 0.7 - i * 0.3);
+      sp2.rotation.x = -0.35;
+      sp2.rotation.z = s * 0.25;
+      g.add(sp2);
+    }
+  }
+  for (let i = 0; i < 5; i++) {                // pelat perut bersegmen
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.55 - i * 0.03, 0.07, 0.22), bellyM);
+    plate.position.set(0, -0.52 - i * 0.005, 0.75 - i * 0.3);
+    g.add(plate);
+  }
+  for (const s of [-1, 1]) {                   // sirip membran di dekat ujung ekor
+    const finG = new THREE.BoxGeometry(0.5, 0.02, 0.3);
+    finG.translate(s * 0.28, 0, 0);
+    const fin = new THREE.Mesh(finG, mem);
+    fin.position.set(0, 0.05, -1.9);
+    fin.rotation.y = s * 0.5;
+    tl.add(fin);
+  }
+
+  g.scale.set(2, 2, 2);                        // NAGA 2× LEBIH BESAR
+  return { group: g, wingL: L.wing, wingR: R.wing, elbowL: L.elbow, elbowR: R.elbow, tail: tl };
+}
+
+const CHARS = { bird: buildBird(), dragon: buildDragon() };
+function setCharacter(kind) {
+  if (bird) scene.remove(bird);
+  const c = CHARS[kind];
+  bird = c.group;
+  wingL = c.wingL; wingR = c.wingR;
+  elbowL = c.elbowL; elbowR = c.elbowR;
+  tail = c.tail;
+  CHAR_NAME = kind === 'bird' ? 'Burung' : 'Naga';
+  camDist    = kind === 'bird' ? 9 : 13;    // naga besar → kamera lebih jauh
+  charGround = kind === 'bird' ? 1.3 : 2.3;
+  charPerch  = kind === 'bird' ? 0.8 : 1.5;
+  scene.add(bird);
+}
+setCharacter('bird');   // karakter awal untuk render latar
+// bayangan bulat di tanah
+const blobShadow = new THREE.Mesh(new THREE.CircleGeometry(1.2, 16),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
+blobShadow.rotation.x = -Math.PI / 2;
+scene.add(blobShadow);
+
+/* =====================================================
+   ITEM & MISI
+===================================================== */
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+
+function hillTop(i, dy = 2.2) {
+  const h = HILLS[i];
+  return { x: h.x, y: terrainHeight(h.x, h.z) + dy, z: h.z };
+}
+function groundSpot(x, z, dy = 2.0) { return { x, y: terrainHeight(x, z) + dy, z }; }
+function randomTreeSpot(exclude) {
+  let t;
+  do { t = trees[Math.floor(Math.random() * trees.length)]; } while (exclude.has(t));
+  exclude.add(t);
+  return { x: t.x, y: t.topY + 1.4, z: t.z };
+}
+
+const MISSIONS = [
+  {
+    name: 'Misi 1 · Buah Emas Sarapan',
+    hint: 'Kumpulkan buah emas: ada di tanah, di puncak pohon, dan di puncak bukit!',
+    color: 0xffc93c, emissive: 0xa8741a, shape: 'fruit',
+    build() {
+      const ex = new Set();
+      return [
+        groundSpot(30, 40), groundSpot(-60, -20),
+        randomTreeSpot(ex), randomTreeSpot(ex),
+        hillTop(0),
+      ];
+    },
+  },
+  {
+    name: 'Misi 2 · Kristal Air Terjun',
+    hint: 'Kristal biru tersembunyi di sekitar air terjun, lembah, dan puncak pohon.',
+    color: 0x54d6ff, emissive: 0x1a6ea8, shape: 'crystal',
+    build() {
+      const ex = new Set();
+      const yWf = Math.max(terrainHeight(WF.x, WF.botZ), WATER_Y);
+      return [
+        { x: WF.x, y: yWf + 4, z: WF.botZ + 10 },            // dekat kolam air terjun
+        { x: WF.x, y: terrainHeight(WF.x, WF.topZ) + 4, z: WF.topZ - 6 }, // atas tebing
+        randomTreeSpot(ex), randomTreeSpot(ex),
+        hillTop(1), groundSpot(100, -10),
+      ];
+    },
+  },
+  {
+    name: 'Misi 3 · Bulu Pelangi Legenda',
+    hint: 'Bulu pelangi tersebar paling luas — periksa bukit tertinggi & pepohonan jauh!',
+    color: 0xff6bd6, emissive: 0x8a1a6e, shape: 'feather',
+    build() {
+      const ex = new Set();
+      return [
+        hillTop(3, 4), hillTop(2), hillTop(4),
+        randomTreeSpot(ex), randomTreeSpot(ex),
+        groundSpot(-150, 120), groundSpot(170, 60),
+      ];
+    },
+  },
+];
+
+let missionIdx = 0, items = [], collected = 0, totalScore = 0, gameFinished = false;
+
+const BEAM_H = 110; // tinggi laser item
+function makeItemMesh(m) {
+  const g = new THREE.Group();
+  let core;
+  const mat = new THREE.MeshLambertMaterial({ color: m.color, emissive: m.emissive });
+  if (m.shape === 'fruit')       core = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), mat);
+  else if (m.shape === 'crystal') core = new THREE.Mesh(new THREE.OctahedronGeometry(1.0), mat);
+  else { core = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.0, 6), mat); core.rotation.z = 0.6; }
+  g.add(core);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: m.color, transparent: true, depthWrite: false }));
+  glow.scale.set(5, 5, 1);
+  g.add(glow);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.06, 6, 24),
+    new THREE.MeshBasicMaterial({ color: m.color, transparent: true, opacity: 0.7 }));
+  ring.rotation.x = Math.PI / 2;
+  g.add(ring);
+  g.userData.ring = ring;
+  // LASER ke langit — menyentuh lasernya saja sudah dihitung poin
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, BEAM_H, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: m.color, transparent: true, opacity: 0.3, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = BEAM_H / 2;
+  g.add(beam);
+  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, BEAM_H, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beamCore.position.y = BEAM_H / 2;
+  g.add(beamCore);
+  g.userData.beam = beam;
+  return g;
+}
+
+function startMission(i) {
+  for (const it of items) scene.remove(it.mesh);
+  items = []; collected = 0;
+  const m = MISSIONS[i];
+  for (const p of m.build()) {
+    const mesh = makeItemMesh(m);
+    mesh.position.set(p.x, p.y, p.z);
+    scene.add(mesh);
+    items.push({ mesh, taken: false });
+  }
+  updateMissionHUD();
+  showBanner(m.name, m.hint);
+}
+
+/* =====================================================
+   HUD helpers
+===================================================== */
+const $ = id => document.getElementById(id);
+function updateMissionHUD() {
+  const m = MISSIONS[missionIdx];
+  $('mission-title').textContent = m.name;
+  $('mission-progress').textContent = `⭐ Item: ${collected} / ${items.length}   ·   Skor: ${totalScore}`;
+  $('mission-hint').textContent = m.hint;
+}
+let bannerTimer;
+function showBanner(title, sub) {
+  const b = $('banner');
+  b.innerHTML = `${title}<small>${sub || ''}</small>`;
+  b.style.opacity = 1;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.style.opacity = 0, 4200);
+}
+
+/* ---------- Suara sederhana (WebAudio) ---------- */
+let actx;
+function beep(freq, dur = 0.15, type = 'sine', gain = 0.2, delay = 0) {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(gain, actx.currentTime + delay);
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + delay + dur);
+  o.connect(g).connect(actx.destination);
+  o.start(actx.currentTime + delay); o.stop(actx.currentTime + delay + dur + 0.05);
+}
+function collectSound() { beep(880, .12, 'sine', .22); beep(1320, .18, 'sine', .18, .09); }
+function missionSound() { [523, 659, 784, 1047].forEach((f, i) => beep(f, .22, 'triangle', .2, i * .13)); }
+
+/* ---------- Musik latar (prosedural, WebAudio — bisa ON/OFF) ---------- */
+let musicOn = true, musicGain = null, musicStep = 0, musicNext = 0;
+const CHORDS = [[57,60,64],[55,59,62],[53,57,60],[52,55,59]];              // Am · G · F · E
+const MELO = [69,null,72,74, 76,null,74,72, 69,67,null,69, 72,null,67,null,
+              69,null,72,74, 79,null,76,74, 72,null,74,72, 69,null,null,null];
+const midiF = m => 440 * Math.pow(2, (m - 69) / 12);
+function playNote(freq, t0, dur, type, vol) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(musicGain);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function scheduleMusic() {
+  if (!actx || !musicOn || !musicGain) return;
+  const STEP = 0.22;
+  if (musicNext < actx.currentTime) musicNext = actx.currentTime + 0.05;
+  while (musicNext < actx.currentTime + 0.8) {
+    const s = musicStep % 32, bar = Math.floor(musicStep / 8) % 4;
+    if (s % 8 === 0) {                                   // pad akor + bass tiap bar
+      const ch = CHORDS[bar];
+      for (const n of ch) playNote(midiF(n - 12), musicNext, STEP * 7.5, 'sine', 0.045);
+      playNote(midiF(ch[0] - 24), musicNext, STEP * 7.5, 'triangle', 0.085);
+    }
+    const m = MELO[s];
+    if (m) playNote(midiF(m), musicNext, STEP * 1.8, 'triangle', 0.06);
+    musicStep++; musicNext += STEP;
+  }
+}
+function setMusic(on) {
+  musicOn = on;
+  const b = $('music-btn');
+  if (b) b.textContent = on ? '🎵 Musik: ON' : '🔇 Musik: OFF';
+  if (on && actx) musicNext = actx.currentTime + 0.1;
+}
+
+/* =====================================================
+   KONTROL — MediaPipe Bodypose & Keyboard
+===================================================== */
+const control = { lift: 0, descend: 0, turn: 0, flapping: false };
+let controlMode = null; // 'pose' | 'keys'
+
+/* ---------- Keyboard ---------- */
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup',   e => { keys[e.code] = false; });
+function readKeys(dt) {
+  const up = keys['Space'] || keys['KeyW'] || keys['ArrowUp'];
+  const dn = keys['KeyS'] || keys['ArrowDown'];
+  control.lift    = THREE.MathUtils.lerp(control.lift,    up ? 1 : 0, Math.min(1, dt * 8));
+  control.descend = THREE.MathUtils.lerp(control.descend, dn ? 1 : 0, Math.min(1, dt * 8));
+  const t = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+  control.turn = THREE.MathUtils.lerp(control.turn, t, Math.min(1, dt * 6));
+  control.flapping = !!up;
+}
+
+/* ---------- Bodypose ---------- */
+let poseLandmarker = null, video = null, lastVideoTime = -1;
+let flapEnergy = 0, prevWristY = null, prevPoseTime = 0;
+const poseCanvas = $('pose-canvas'), poseCtx = poseCanvas.getContext('2d');
+
+async function setupPose(statusEl) {
+  statusEl.textContent = 'Memuat model MediaPipe Pose (lokal, tanpa download)…';
+  const vision = await import('./libs/vision_bundle.mjs');
+  const fileset = await vision.FilesetResolver.forVisionTasks('./libs/wasm');
+  poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: {
+      modelAssetPath: './models/pose_landmarker_lite.task',
+      delegate: 'GPU',
+    },
+    runningMode: 'VIDEO',
+    numPoses: 1,
+  });
+  statusEl.textContent = 'Meminta izin kamera…';
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+  video = document.createElement('video');
+  video.srcObject = stream; video.muted = true; video.playsInline = true;
+  await video.play();
+  $('video-wrap').style.display = 'block';
+}
+
+const LM = { LS: 11, RS: 12, LW: 15, RW: 16, LH: 23, RH: 24 };
+function readPose() {
+  if (!poseLandmarker || !video || video.readyState < 2) return;
+  const now = performance.now();
+  if (video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  const res = poseLandmarker.detectForVideo(video, now);
+  const dt = Math.min(0.1, Math.max(0.008, (now - prevPoseTime) / 1000));
+  prevPoseTime = now;
+
+  // gambar preview
+  poseCtx.drawImage(video, 0, 0, poseCanvas.width, poseCanvas.height);
+
+  if (!res.landmarks || !res.landmarks.length) {
+    $('pose-status').textContent = '⚠️ Pose tidak terdeteksi — berdirilah agar badan & tangan terlihat kamera';
+    control.lift = Math.max(0, control.lift - dt * 2);
+    control.turn *= 0.9;
+    return;
+  }
+  const lm = res.landmarks[0];
+  const ls = lm[LM.LS], rs = lm[LM.RS], lw = lm[LM.LW], rw = lm[LM.RW], lh = lm[LM.LH], rh = lm[LM.RH];
+
+  // gambar kerangka sederhana
+  poseCtx.strokeStyle = '#4dff88'; poseCtx.lineWidth = 3; poseCtx.fillStyle = '#ffd97a';
+  const px = p => [p.x * poseCanvas.width, p.y * poseCanvas.height];
+  const line = (a, b) => { poseCtx.beginPath(); poseCtx.moveTo(...px(a)); poseCtx.lineTo(...px(b)); poseCtx.stroke(); };
+  line(ls, rs); line(ls, lm[13]); line(lm[13], lw); line(rs, lm[14]); line(lm[14], rw); line(ls, lh); line(rs, rh); line(lh, rh);
+  for (const p of [ls, rs, lw, rw]) { poseCtx.beginPath(); poseCtx.arc(...px(p), 4, 0, 7); poseCtx.fill(); }
+
+  const shoulderW = Math.abs(ls.x - rs.x) + 1e-6;
+  const span = Math.abs(lw.x - rw.x);
+  const shoulderY = (ls.y + rs.y) / 2;
+  const hipY = (lh.y + rh.y) / 2;
+  const wristY = (lw.y + rw.y) / 2;
+  const wristDist = Math.hypot(lw.x - rw.x, lw.y - rw.y);     // jarak antar pergelangan
+  const open = span > shoulderW * 1.55;                       // tangan terentang
+  const armsLow = wristY > shoulderY + (hipY - shoulderY) * 0.55; // tangan turun dekat badan
+  const folded = !open && wristDist < shoulderW * 1.25 && wristY > shoulderY - 0.03; // lengan dilipat/disilang di depan dada
+  const closed = folded || (!open && armsLow);
+
+  // --- kepakan: SENSITIF — kepakan pelan pun cukup untuk naik, tidak melelahkan ---
+  if (prevWristY !== null) {
+    const vel = (wristY - prevWristY) / dt;   // + = tangan bergerak turun di gambar (downstroke)
+    if (open && vel > 0.3) flapEnergy += vel * dt * 4.5;            // ambang rendah, dorongan besar
+    if (open && wristY < shoulderY - 0.02) flapEnergy += dt * 0.75; // tangan terangkat: daya angkat pasif
+  }
+  prevWristY = wristY;
+  flapEnergy = Math.max(0, Math.min(1.6, flapEnergy - dt * 0.9)); // meluruh pelan — tak perlu mengepak terus
+
+  if (closed) flapEnergy = Math.max(0, flapEnergy - dt * 3); // lengan dilipat: buang daya angkat
+  control.lift = Math.min(1, flapEnergy);
+  control.flapping = flapEnergy > 0.12;
+  control.descend = closed ? 1 : (armsLow ? 0.45 : 0);
+
+  // --- kemiringan badan (bahu) untuk belok; lebih kuat bila tangan terbuka ---
+  // pengguna miring ke KANAN → bahu kanannya turun di gambar → burung miring & belok KANAN
+  let tilt = (rs.y - ls.y) / shoulderW;
+  tilt = THREE.MathUtils.clamp(tilt * 2.6, -1, 1);
+  if (Math.abs(tilt) < 0.14) tilt = 0;    // zona mati
+  const turnGain = open ? 1 : 0.45;
+  control.turn = THREE.MathUtils.lerp(control.turn, tilt * turnGain, Math.min(1, dt * 7));
+
+  $('pose-status').textContent =
+    `✅ Pose OK · ${open ? '🙌 terentang' : folded ? '🙅 dilipat (turun)' : closed ? '🧍 menutup (turun)' : '—'} · kepak ${(control.lift * 100) | 0}%` +
+    (tilt ? (tilt > 0 ? ' · ↪️ kanan' : ' · ↩️ kiri') : '');
+}
+
+/* =====================================================
+   FISIKA TERBANG & HINGGAP
+===================================================== */
+const state = {
+  mode: 'flying',            // 'flying' | 'perched'
+  pos: new THREE.Vector3(0, terrainHeight(0, 60) + 26, 60),
+  yaw: Math.PI,              // menghadap -Z (ke arah tengah map)
+  vy: 0, speed: 14, roll: 0, pitch: 0, grounded: false,
+  perchedTree: null, perchCooldown: 0,
+};
+
+function physics(dt) {
+  if (state.mode === 'perched') {
+    state.perchCooldown -= dt;
+    $('perch-hint').textContent = '🌳 Kamu hinggap di pohon! Kepakkan tangan (atau tekan SPASI) untuk terbang lagi.';
+    $('perch-hint').style.display = 'block';
+    if ((control.lift > 0.35 || keys['Space']) && state.perchCooldown <= 0) {
+      state.mode = 'flying';
+      state.vy = 5; state.speed = 12;
+      state.pos.y += 1.2;
+      $('perch-hint').style.display = 'none';
+    }
+    return;
+  }
+  // belok — searah dengan kemiringan (bank) burung
+  const TURN_RATE = state.grounded ? 0.6 : 1.6;
+  state.yaw -= control.turn * TURN_RATE * dt;
+  state.roll = THREE.MathUtils.lerp(state.roll, state.grounded ? 0 : control.turn * 0.65, Math.min(1, dt * 5));
+
+  // vertikal & kecepatan maju
+  let vyTarget, spTarget;
+  if (state.grounded) {
+    // DI TANAH: burung tidak maju — harus mengepak agar naik dulu, baru maju
+    vyTarget = control.lift * 11 - 3;
+    spTarget = 0;
+  } else {
+    vyTarget = control.lift * 9.5 - control.descend * 12 - 1.1; // selalu sedikit melayang turun
+    spTarget = 14 + control.descend * 8 - control.lift * 2;      // menukik = lebih cepat
+  }
+  state.vy = THREE.MathUtils.lerp(state.vy, vyTarget, Math.min(1, dt * 2.2));
+  // kepala/badan mendongak ke ATAS saat naik & mengepak, menunduk saat menukik
+  const pitchTarget = state.grounded ? 0 : THREE.MathUtils.clamp(-state.vy * 0.06 - control.lift * 0.12, -0.55, 0.5);
+  state.pitch = THREE.MathUtils.lerp(state.pitch, pitchTarget, Math.min(1, dt * 4));
+  state.speed = THREE.MathUtils.lerp(state.speed, spTarget, Math.min(1, dt * (state.grounded ? 5 : 1.5)));
+
+  const fwd = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
+  state.pos.addScaledVector(fwd, state.speed * dt);
+  state.pos.y += state.vy * dt;
+
+  // batas dunia — belokkan pelan ke tengah
+  const B = WORLD / 2 - 30;
+  if (Math.abs(state.pos.x) > B || Math.abs(state.pos.z) > B) {
+    const toCenter = Math.atan2(-state.pos.x, -state.pos.z);
+    let d = toCenter - state.yaw;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    state.yaw += THREE.MathUtils.clamp(d, -1, 1) * dt * 1.2;
+    state.pos.x = THREE.MathUtils.clamp(state.pos.x, -B - 20, B + 20);
+    state.pos.z = THREE.MathUtils.clamp(state.pos.z, -B - 20, B + 20);
+  }
+
+  // langit-langit
+  if (state.pos.y > 120) { state.pos.y = 120; state.vy = Math.min(state.vy, 0); }
+
+  // tabrakan tanah / air → mendarat di tanah = berhenti; di AIR = GAME OVER!
+  const terrY = terrainHeight(state.pos.x, state.pos.z);
+  const groundY = Math.max(terrY, WATER_Y);
+  if (state.pos.y <= groundY + charGround) {
+    if (terrY < WATER_Y - 0.05) { drown(); return; }   // tercebur ke danau
+    if (!state.grounded) beep(state.vy < -6 ? 120 : 240, .15, state.vy < -6 ? 'sawtooth' : 'sine', .12);
+    state.pos.y = groundY + charGround;
+    state.vy = Math.max(state.vy, 0);
+    state.grounded = true;
+  } else if (state.grounded && state.pos.y > groundY + charGround + 0.3) {
+    state.grounded = false; // lepas landas!
+  }
+  const hint = $('perch-hint');
+  if (state.grounded) {
+    hint.textContent = `🐾 ${CHAR_NAME} mendarat di tanah — kepakkan sayap (atau SPASI) untuk naik & maju lagi!`;
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+
+  // hinggap di puncak pohon: dekat, pelan/turun
+  if (state.vy < 1.0 && state.perchCooldown <= 0) {
+    for (const t of trees) {
+      const dx = state.pos.x - t.x, dz = state.pos.z - t.z;
+      if (dx * dx + dz * dz < t.r * t.r && Math.abs(state.pos.y - t.topY) < 2.6 && (control.descend > 0.25 || state.vy < -0.5)) {
+        state.mode = 'perched';
+        state.perchedTree = t;
+        state.pos.set(t.x, t.topY + charPerch, t.z);
+        state.vy = 0; state.speed = 0; state.roll = 0; state.pitch = 0;
+        state.perchCooldown = 0.8;
+        beep(520, .12, 'sine', .15); beep(660, .12, 'sine', .12, .1);
+        break;
+      }
+    }
+  }
+}
+
+/* ---------- GAME OVER: tercebur ke air ---------- */
+function drown() {
+  if (!started) return;
+  started = false;
+  state.pos.y = WATER_Y + 0.2;
+  // suara tercebur
+  beep(300, .3, 'sawtooth', .2); beep(180, .4, 'sawtooth', .15, .1); beep(90, .6, 'sine', .18, .2);
+  // percikan air
+  for (let i = 0; i < 24; i++) {
+    const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x7fd0ff, transparent: true }));
+    p.position.set(state.pos.x, WATER_Y + 0.3, state.pos.z);
+    p.scale.set(1.8, 1.8, 1);
+    p.userData = { vel: new THREE.Vector3((Math.random() - .5) * 10, 3 + Math.random() * 8, (Math.random() - .5) * 10), life: 1.0 };
+    scene.add(p); burst.push(p);
+  }
+  $('go-text').innerHTML = `${CHAR_NAME} tercebur ke air!<br>Jangan mendarat di danau atau sungai, ya.`;
+  setTimeout(() => { $('gameover').style.display = 'flex'; }, 600);
+}
+
+/* =====================================================
+   KOLEKSI ITEM
+===================================================== */
+const burst = []; // partikel efek ambil item
+function collectCheck() {
+  if (gameFinished) return;
+  for (const it of items) {
+    if (it.taken) continue;
+    const dx = state.pos.x - it.mesh.position.x;
+    const dz = state.pos.z - it.mesh.position.z;
+    const dy = state.pos.y - it.mesh.position.y;
+    const h2 = dx * dx + dz * dz;
+    const nearItem = h2 < 4.2 * 4.2 && Math.abs(dy) < 4.5;          // dekat itemnya langsung
+    const hitBeam = h2 < 2.4 * 2.4 && dy > -3 && dy < BEAM_H;       // menembus tiang lasernya
+    if (nearItem || hitBeam) {
+      it.taken = true;
+      collected++; totalScore += 100;
+      collectSound();
+      // efek burst
+      const m = MISSIONS[missionIdx];
+      for (let i = 0; i < 10; i++) {
+        const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: m.color, transparent: true }));
+        p.position.copy(it.mesh.position);
+        p.scale.set(1.5, 1.5, 1);
+        p.userData = {
+          vel: new THREE.Vector3((Math.random() - .5) * 8, Math.random() * 7, (Math.random() - .5) * 8),
+          life: 0.8,
+        };
+        scene.add(p); burst.push(p);
+      }
+      scene.remove(it.mesh);
+      updateMissionHUD();
+      if (collected >= items.length) {
+        missionSound();
+        totalScore += 250;
+        if (missionIdx < MISSIONS.length - 1) {
+          missionIdx++;
+          setTimeout(() => startMission(missionIdx), 2200);
+          showBanner('🎉 Misi Selesai!', 'Bersiap untuk misi berikutnya…');
+        } else {
+          gameFinished = true;
+          showBanner('🏆 SEMUA MISI SELESAI!', `Skor akhir: ${totalScore + 500}. Kamu burung penjelajah sejati! Terbanglah bebas 🕊️`);
+          $('mission-hint').textContent = 'Mode terbang bebas — nikmati pemandangan!';
+        }
+      } else {
+        showBanner('⭐ +100', `${collected}/${items.length} item terkumpul`);
+      }
+      break;
+    }
+  }
+}
+
+/* =====================================================
+   LOOP UTAMA
+===================================================== */
+const clock = new THREE.Clock();
+let started = false;
+
+function nearestItem() {
+  let best = null, bd = Infinity;
+  for (const it of items) {
+    if (it.taken) continue;
+    const d = state.pos.distanceToSquared(it.mesh.position);
+    if (d < bd) { bd = d; best = it; }
+  }
+  return best ? { it: best, dist: Math.sqrt(bd) } : null;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+
+  if (started) {
+    if (controlMode === 'pose') readPose();
+    else readKeys(dt);
+    // keyboard selalu aktif sebagai cadangan di mode pose
+    if (controlMode === 'pose' && (keys['Space'] || keys['KeyW'] || keys['KeyA'] || keys['KeyD'] || keys['KeyS'])) readKeys(dt);
+
+    physics(dt);
+    collectCheck();
+  }
+
+  // pose burung
+  bird.position.copy(state.pos);
+  bird.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ');
+  // kepak sayap + LIPATAN sayap mengikuti lengan pemain (dilipat/turun → sayap terlipat)
+  let amp, speed;
+  if (state.mode === 'perched') { amp = 0.06; speed = 2; }
+  else if (control.flapping || control.lift > 0.2) { amp = 0.9; speed = 13; }
+  else { amp = 0.12; speed = 3.5; }
+  const foldTarget = (state.mode === 'perched' || state.grounded) ? 1 : Math.min(1, control.descend * 0.95);
+  foldAmt = THREE.MathUtils.lerp(foldAmt, foldTarget, Math.min(1, dt * 6));
+  const w = Math.sin(t * speed) * amp * (1 - foldAmt * 0.85);
+  wingL.rotation.z = w - 0.42 * foldAmt;         // sayap menurun rapat ke badan
+  wingR.rotation.z = -w + 0.42 * foldAmt;
+  wingL.rotation.y = 0.5 * foldAmt;              // pangkal menyapu ke belakang
+  wingR.rotation.y = -0.5 * foldAmt;
+  elbowL.rotation.y = 1.35 * foldAmt;            // SIKU menekuk — seperti lengan dilipat
+  elbowR.rotation.y = 1.35 * foldAmt;
+  tail.rotation.x = 0.15 + Math.sin(t * 3) * 0.05;
+
+  // bayangan
+  const gy = Math.max(terrainHeight(state.pos.x, state.pos.z), WATER_Y);
+  blobShadow.position.set(state.pos.x, gy + 0.15, state.pos.z);
+  const sh = THREE.MathUtils.clamp(1 - (state.pos.y - gy) / 60, 0.05, 0.35);
+  blobShadow.material.opacity = sh;
+
+  // kamera mengikuti dari belakang
+  const fwd = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
+  const camTarget = new THREE.Vector3().copy(state.pos).addScaledVector(fwd, -camDist).add(new THREE.Vector3(0, camDist * 0.4, 0));
+  camera.position.lerp(camTarget, Math.min(1, dt * (state.mode === 'perched' ? 2 : 4)));
+  const look = new THREE.Vector3().copy(state.pos).addScaledVector(fwd, 8).add(new THREE.Vector3(0, 1, 0));
+  camera.lookAt(look);
+
+  // animasi item
+  for (const it of items) {
+    if (it.taken) continue;
+    it.mesh.rotation.y += dt * 1.6;
+    it.mesh.position.y += Math.sin(t * 2.4 + it.mesh.position.x) * dt * 0.5;
+    it.mesh.userData.ring && (it.mesh.userData.ring.rotation.z += dt);
+    if (it.mesh.userData.ring) it.mesh.userData.ring.scale.setScalar(1 + 0.18 * Math.sin(t * 3));
+    if (it.mesh.userData.beam) it.mesh.userData.beam.material.opacity = 0.24 + 0.12 * Math.sin(t * 4 + it.mesh.position.z);
+  }
+  // partikel burst
+  for (let i = burst.length - 1; i >= 0; i--) {
+    const p = burst[i];
+    p.userData.life -= dt;
+    if (p.userData.life <= 0) { scene.remove(p); burst.splice(i, 1); continue; }
+    p.position.addScaledVector(p.userData.vel, dt);
+    p.userData.vel.y -= 9 * dt;
+    p.material.opacity = p.userData.life / 0.8;
+  }
+  // air terjun mengalir ke BAWAH
+  if (wfTexture) wfTexture.offset.y = t * 0.9;
+
+  // HUD
+  if (started) {
+    $('stats').innerHTML =
+      `⛰️ Ketinggian: <b>${Math.max(0, state.pos.y - gy).toFixed(0)} m</b><br>` +
+      `💨 Kecepatan: <b>${state.speed.toFixed(0)}</b><br>` +
+      (state.mode === 'perched' ? '🌳 <b>Hinggap</b>' : state.grounded ? '🐾 <b>Di tanah</b>' : '🕊️ Terbang');
+    const near = nearestItem();
+    if (near && !gameFinished) {
+      const dx = near.it.mesh.position.x - state.pos.x;
+      const dz = near.it.mesh.position.z - state.pos.z;
+      const angTo = Math.atan2(dx, dz);
+      let rel = angTo - state.yaw;
+      while (rel > Math.PI) rel -= 2 * Math.PI;
+      while (rel < -Math.PI) rel += 2 * Math.PI;
+      $('compass-arrow').style.transform = `rotate(${(-rel * 180 / Math.PI).toFixed(1)}deg)`;
+      const dy = near.it.mesh.position.y - state.pos.y;
+      const vDir = dy > 6 ? ' · naik ⬆' : dy < -6 ? ' · turun ⬇' : '';
+      $('compass-dist').textContent = `${near.dist.toFixed(0)} m${vDir}`;
+      $('compass').style.display = 'flex';
+    } else {
+      $('compass').style.display = 'none';
+    }
+    $('ctrl-debug').textContent =
+      `kepak ${(control.lift * 100) | 0}% · turun ${(control.descend * 100) | 0}% · belok ${control.turn.toFixed(2)}`;
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+/* =====================================================
+   MULAI
+===================================================== */
+async function startGame(kind) {
+  setCharacter(kind);
+  const statusEl = $('load-status');
+  try {
+    await setupPose(statusEl);
+    controlMode = 'pose';
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = '⚠️ Kamera/model tidak tersedia — otomatis masuk mode keyboard.';
+    controlMode = 'keys';
+  }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  musicGain = actx.createGain();
+  musicGain.gain.value = 1;
+  musicGain.connect(actx.destination);
+  setMusic(true);
+  setInterval(scheduleMusic, 250);
+  $('overlay').style.display = 'none';
+  $('hud').style.display = 'block';
+  $('pose-status').textContent = controlMode === 'pose'
+    ? `Kamera aktif — kepakkan tanganmu, ${CHAR_NAME} siap terbang!`
+    : '⌨️ Mode keyboard aktif (kamera tidak tersedia)';
+  started = true;
+  startMission(0);
+}
+window.__dbg = { state, terrainHeight, WATER_Y };  // hook untuk pengujian otomatis
+$('btn-bird').addEventListener('click', () => startGame('bird'));
+$('btn-dragon').addEventListener('click', () => startGame('dragon'));
+$('music-btn').addEventListener('click', () => setMusic(!musicOn));
+$('btn-restart').addEventListener('click', () => location.reload());
+addEventListener('keydown', e => { if (e.code === 'KeyM' && started) setMusic(!musicOn); });
+</script>
+</body>
+</html>
